@@ -1,0 +1,41 @@
+{
+  "branch": "feat/wave-b-b5a-r2",
+  "contract_id": "wave-b-b5a-r2",
+  "contract_sha256": "5a4003f9f9efd352476c08547d0068f0efd1bac946df1a1c397d679826771671",
+  "derived_from": {
+    "approved_at": "2026-11-29T17:02:06Z",
+    "approved_by": "approved: 5a4003f9 (wave-b-b5a-r2, tests-only RED 5083132b; full 5a4003f9f9efd352476c08547d0068f0efd1bac946df1a1c397d679826771671), 2026-11-29",
+    "contract": ".rizzstack/contracts/5a4003f9f9efd352476c08547d0068f0efd1bac946df1a1c397d679826771671.json"
+  },
+  "id": "wave-b-b5a-r2",
+  "lease_version": "rizzstack.lease/1",
+  "review": {
+    "approved_at": "2026-11-29T17:02:06Z",
+    "approved_by": "approved: 5a4003f9 (wave-b-b5a-r2, tests-only RED 5083132b; full 5a4003f9f9efd352476c08547d0068f0efd1bac946df1a1c397d679826771671), 2026-11-29",
+    "note": "contract_sha256 names the approved frozen contract; scope and source_rev are its verbatim scope",
+    "status": "frozen"
+  },
+  "scope": {
+    "assigned_files": [
+      "server/local-workers.mjs",
+      "hermes-plugin/orbit-source.tar.gz"
+    ],
+    "test_files": [
+      "tests/local-workers-brief-v1.test.mjs"
+    ],
+    "read_only": [
+      "validators/**",
+      "scripts/portable-product.json",
+      "Dockerfile"
+    ],
+    "prohibited": [
+      ".github/workflows/**",
+      "package.json",
+      "package-lock.json",
+      "validators/**",
+      "Dockerfile"
+    ]
+  },
+  "slice": "wave-b-b5a-r2",
+  "source_rev": "5083132b6a0c4c4a7c0ec3e89e88c1c39414babb"
+}
