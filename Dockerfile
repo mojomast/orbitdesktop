@@ -29,6 +29,7 @@ COPY --from=build --chown=node:node /build/dist ./dist
 COPY --chown=node:node server ./server
 COPY --chown=node:node src ./src
 COPY --chown=node:node contracts ./contracts
+COPY --chown=node:node validators ./validators
 COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node docs ./docs
 COPY --chown=node:node public ./public
