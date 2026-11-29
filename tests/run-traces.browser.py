@@ -71,7 +71,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='orbit-traces-browser-', dir='/tmp/opencode') as tmp:
             root = Path(tmp)
             copy_ui_source(ROOT, root)
-            for name in ('server', 'contracts', 'docs', 'public', 'hermes-plugin', 'scripts'):
+            for name in ('server', 'contracts', 'docs', 'public', 'hermes-plugin', 'scripts', 'validators'):
                 shutil.copytree(ROOT/name, root/name)
             for name in ('index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.js'):
                 shutil.copy2(ROOT/name, root/name)

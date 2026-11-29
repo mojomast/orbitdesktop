@@ -19,7 +19,7 @@ from browser_workspace import wait_for_workspace_connection
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix="orbit-store-browser-") as temporary:
     root = Path(temporary)
-    for name in ("server", "src", "contracts", "dist", "scripts"):
+    for name in ("server", "src", "contracts", "dist", "scripts", "validators"):
         shutil.copytree(ROOT / name, root / name)
     (root / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
     shutil.copy2(ROOT / "package.json", root / "package.json")

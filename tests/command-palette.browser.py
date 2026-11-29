@@ -24,7 +24,7 @@ args = parser.parse_args()
 with tempfile.TemporaryDirectory(prefix='orbit-command-palette-', dir='/tmp/opencode') as temporary:
     root = Path(temporary)
     copy_ui_source(ROOT, root)
-    for name in ('server', 'contracts', 'public', 'docs', 'scripts'):
+    for name in ('server', 'contracts', 'public', 'docs', 'scripts', 'validators'):
         shutil.copytree(ROOT / name, root / name)
     for name in ('package.json', 'package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.js'):
         shutil.copy2(ROOT / name, root / name)

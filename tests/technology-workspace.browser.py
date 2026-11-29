@@ -82,7 +82,7 @@ def fixture(args, dist, configured):
     try:
         with tempfile.TemporaryDirectory(prefix='orbit-tech-workspace-', dir='/tmp/opencode') as temporary:
             root = Path(temporary)
-            for name in ('server', 'src', 'contracts', 'public', 'docs', 'scripts'):
+            for name in ('server', 'src', 'contracts', 'public', 'docs', 'scripts', 'validators'):
                 shutil.copytree(ROOT / name, root / name)
             shutil.copy2(ROOT / 'package.json', root / 'package.json')
             shutil.copytree(dist, root / 'dist')

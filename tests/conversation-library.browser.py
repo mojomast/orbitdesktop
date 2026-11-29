@@ -31,7 +31,7 @@ try:
   with tempfile.TemporaryDirectory(prefix='orbit-conversation-browser-', dir='/tmp/opencode') as temporary:
     root = Path(temporary)
     copy_ui_source(ROOT, root)
-    for name in ('server', 'contracts', 'public', 'docs', 'scripts'): shutil.copytree(ROOT / name, root / name)
+    for name in ('server', 'contracts', 'public', 'docs', 'scripts', 'validators'): shutil.copytree(ROOT / name, root / name)
     (root / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
     for name in ('package.json', 'index.html', 'tsconfig.json', 'vite.config.js'): shutil.copy2(ROOT / name, root / name)
     for name in ('runtime', 'home', 'cwd'): (root / name).mkdir()

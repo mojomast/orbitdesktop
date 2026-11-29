@@ -39,7 +39,7 @@ if args.pty and (not shutil.which("tmux") or "ORBIT_TMUX_SOCKET" not in (ROOT / 
 with tempfile.TemporaryDirectory(prefix="orbit-continuity-", dir="/tmp/opencode") as temporary:
     root = Path(temporary)
     copy_ui_source(ROOT, root)
-    for name in ("server", "contracts", "scripts", "public", "docs"):
+    for name in ("server", "contracts", "scripts", "public", "docs", "validators"):
         shutil.copytree(ROOT / name, root / name)
     for name in ("index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.js"):
         shutil.copy2(ROOT / name, root / name)

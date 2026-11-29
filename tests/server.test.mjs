@@ -26,7 +26,7 @@ before(async () => {
   // behaviour are identical to the checkout.
   const app = path.join(isolatedRoot, "app");
   await mkdir(app);
-  for (const name of ["server", "src", "contracts", "scripts", "public", "docs"])
+  for (const name of ["server", "src", "contracts", "scripts", "public", "docs", "validators"])
     await cp(path.join(REPO, name), path.join(app, name), { recursive: true });
   for (const name of ["index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.js", ...projectionInputs(REPO)])
     await cp(path.join(REPO, name), path.join(app, name));
