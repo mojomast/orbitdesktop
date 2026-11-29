@@ -66,7 +66,7 @@
    "Dockerfile"
   ]
  },
- "source_rev": "0b8857ff56a24a773b0ef26c6294875da0e6927a",
+ "source_rev": "6f8681275ecd361015f6eeaa303cf4a485df112e",
  "tdd": {
   "applicable": false,
   "test_first": true,
@@ -131,7 +131,7 @@
    "notes": "maps remote.state through the attempt/1 table; unknown becomes unknown and the raw value is kept in remote_state."
   },
   {
-   "kind": "artifact",
+   "kind": "file",
    "name": "hermes-plugin/orbit-source.tar.gz",
    "change": "modify",
    "notes": "regenerated only by scripts/bundle_hermes.py; the bundle tests enforce byte equality and reproducibility."
