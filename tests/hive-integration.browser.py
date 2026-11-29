@@ -109,7 +109,7 @@ def run():
         root=Path(tmp)
         for name in ('home','cwd','runtime','apps'): (root/name).mkdir()
         # Server's repository-relative runtime modules, assets and guides.
-        for name in ('src','server','contracts','docs','packages','public','scripts'):
+        for name in ('src','server','contracts','docs','packages','public','scripts','validators'):
             shutil.copytree(ROOT/name,root/name,ignore=shutil.ignore_patterns('node_modules','__pycache__'))
         shutil.copytree(ROOT/'apps/rizzstack-rails',root/'apps/rizzstack-rails')
         # Import the actual server validators from the portable app files, not

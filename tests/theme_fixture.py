@@ -78,7 +78,7 @@ def theme_fixture(prefix):
     with tempfile.TemporaryDirectory(prefix=prefix, dir="/tmp/opencode") as temporary:
         root = Path(temporary)
         copy_ui_source(ROOT, root)
-        for name in ("server", "contracts", "docs", "public", "scripts"):
+        for name in ("server", "contracts", "docs", "public", "scripts", "validators"):
             if (ROOT / name).is_dir():
                 shutil.copytree(ROOT / name, root / name)
         for name in ("index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.js"):

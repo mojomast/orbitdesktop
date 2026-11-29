@@ -46,7 +46,7 @@ def run_fixture(kind='richtext'):
     with tempfile.TemporaryDirectory(prefix='orbit-documents-browser-', dir='/tmp/opencode') as temporary:
         root = Path(temporary)
         copy_ui_source(ROOT, root)
-        for name in ('server', 'contracts', 'public', 'docs'):
+        for name in ('server', 'contracts', 'public', 'docs', 'validators'):
             shutil.copytree(ROOT / name, root / name)
         for name in ('index.html', 'package.json', 'tsconfig.json'):
             shutil.copy2(ROOT / name, root / name)
