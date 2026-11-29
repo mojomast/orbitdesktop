@@ -1,0 +1,133 @@
+{
+ "contract_version": "acdd/1",
+ "id": "wave-b-b5a-r2",
+ "title": "Orbit validates the brief it posts and keeps its client state while mapping launcher states through rizzstack.attempt/1",
+ "outcome": {
+  "observable_behavior": [
+   "Every attempt created by POST /api/local-workers/attempts records brief_problems = validateBrief(brief); a valid brief yields an empty list and the posted body is unchanged.",
+   "An invalid brief is still dispatched (report-only) and its problems are recorded on the attempt for the operator to read.",
+   "A launcher remote state is mapped to the local client state through the frozen attempt/1 table; a remote state outside the table never replaces the client state, serves unknown, and the raw value is kept in remote_state.",
+   "The vendored validators/js/rizzstack-validators.mjs is the frozen B3 copy, sha256 95611750bbe52a6e889ef080abf3c90b65e74a22eb27cc735fdfe0ab78b04d7a, and exports validateBrief and validateAttempt."
+  ]
+ },
+ "acceptance_criteria": [
+  {
+   "id": "AC-001",
+   "statement": "a valid brief passes validation and is posted to the launcher unchanged, with an empty brief_problems list",
+   "tests": [
+    "tests/local-workers-brief-v1.test.mjs::valid brief passes validation and is posted unchanged with no problems"
+   ],
+   "verification": "test"
+  },
+  {
+   "id": "AC-002",
+   "statement": "an invalid brief is still dispatched and its validation problems are recorded on the attempt",
+   "tests": [
+    "tests/local-workers-brief-v1.test.mjs::an invalid brief is still dispatched with its problems recorded"
+   ],
+   "verification": "test"
+  },
+  {
+   "id": "AC-003",
+   "statement": "an unknown remote state never replaces the client state, serves unknown, and keeps the raw value in remote_state",
+   "tests": [
+    "tests/local-workers-brief-v1.test.mjs::an unknown remote state never replaces client state and keeps the raw state"
+   ],
+   "verification": "test"
+  },
+  {
+   "id": "AC-004",
+   "statement": "the vendored validator is the frozen copy (sha256 95611750\u2026d7a) and exports both validators",
+   "tests": [
+    "tests/local-workers-brief-v1.test.mjs::the vendored validator is the frozen copy and exports both validators"
+   ],
+   "verification": "test"
+  }
+ ],
+ "scope": {
+  "assigned_files": [
+   "server/local-workers.mjs"
+  ],
+  "test_files": [
+   "tests/local-workers-brief-v1.test.mjs"
+  ],
+  "read_only": [
+   "validators/js/rizzstack-validators.mjs",
+   "scripts/portable-product.json",
+   "hermes-plugin/orbit-source.tar.gz",
+   "Dockerfile"
+  ],
+  "prohibited": [
+   "validators/**",
+   "scripts/portable-product.json",
+   "hermes-plugin/orbit-source.tar.gz",
+   "Dockerfile",
+   ".github/workflows/**",
+   "package.json",
+   "package-lock.json"
+  ]
+ },
+ "source_rev": "0b8857ff56a24a773b0ef26c6294875da0e6927a",
+ "tdd": {
+  "applicable": false,
+  "test_first": true,
+  "reason": "node:test suite; bundlebees TDD collection is pytest-only. The frozen test file came from #116 and was RED on main before this implementation."
+ },
+ "verification": {
+  "independent": true,
+  "integration": false,
+  "commands": [
+   "node --experimental-strip-types --test tests/local-workers-brief-v1.test.mjs"
+  ]
+ },
+ "evidence_required": [
+  "red",
+  "green",
+  "review"
+ ],
+ "authorization": {
+  "human_gates": [
+   "merge",
+   "tag",
+   "release",
+   "deploy",
+   "publish"
+  ],
+  "not_authorized": [
+   "merge",
+   "deploy",
+   "restart",
+   "tag",
+   "release",
+   "publish",
+   "force-push",
+   "branch deletion"
+  ]
+ },
+ "risk": {
+  "tier": "medium",
+  "blast_radius": "the local-workers dispatch path that posts briefs to the PC launcher",
+  "reasons": [
+   "changes what Orbit posts and records for every dispatched brief",
+   "changes how a launcher remote state becomes the local client state"
+  ]
+ },
+ "dependencies": [
+  "orbitdesktop#120 merged 0b8857ff ships the frozen validator in every surface; this lease needs no packaging file.",
+  "orbitdesktop#116 is superseded by this cut: the product change is the same, re-based on the packaging merge."
+ ],
+ "interfaces": [
+  {
+   "kind": "function",
+   "name": "server/local-workers.mjs dispatch",
+   "change": "modify",
+   "notes": "records brief_problems = validateBrief(brief) on the attempt; the brief is still posted."
+  },
+  {
+   "kind": "function",
+   "name": "server/local-workers.mjs applyRemote",
+   "change": "modify",
+   "notes": "maps remote.state through the attempt/1 table; unknown becomes unknown and the raw value is kept in remote_state."
+  }
+ ]
+}
