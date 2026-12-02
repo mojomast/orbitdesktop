@@ -238,6 +238,7 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
         if (!runsResponse.ok) throw Error('unavailable');
         const runs = await runsResponse.json();
         if (!Array.isArray(runs?.workflow_runs)) throw Error('unavailable');
+        if (runs.workflow_runs.length > 1) throw Error('unavailable');
         const run = runs.workflow_runs[0];
         let ci = null;
         if (runs.workflow_runs.length > 0) {

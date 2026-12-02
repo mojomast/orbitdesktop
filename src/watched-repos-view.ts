@@ -30,12 +30,13 @@ export function repoStatusRows(rows: readonly WatchedRepoRow[]): WatchedRepoStat
     if (typeof row.repo !== 'string' || !row.repo) return { repo: '', state: 'unavailable', detail: unavailable };
     const repo = row.repo;
     if (typeof row.ok !== 'boolean' || !row.ok) return { repo, state: 'unavailable', detail: unavailable };
-    if (!Number.isInteger(row.openPrs) || row.openPrs < 0) return { repo, state: 'unavailable', detail: unavailable };
+    if (!Number.isInteger(row.openPrs) || row.openPrs < 0 || row.openPrs > 100) return { repo, state: 'unavailable', detail: unavailable };
     const branch = typeof row.defaultBranch === 'string' && row.defaultBranch ? row.defaultBranch : 'unknown branch';
     const conclusion = row.ci && row.ci.conclusion ? row.ci.conclusion : 'unknown';
     const count = row.openPrs;
-    const suffix = row.openPrsCapped ? '+' : '';
-    const plural = count === 1 && !row.openPrsCapped ? ' PR' : ' PRs';
+    const capped = count === 100;
+    const suffix = capped ? '+' : '';
+    const plural = count === 1 && !capped ? ' PR' : ' PRs';
     return {
       repo,
       state: 'ok',
