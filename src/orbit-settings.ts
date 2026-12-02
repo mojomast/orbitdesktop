@@ -2,7 +2,7 @@
 
 import { el, button } from './dom';
 import { sessionToken } from './panes';
-import { repoStatusRows } from './watched-repos-view';
+import { repoStatusRows, type WatchedRepoRow } from './watched-repos-view';
 import './hermes-tools.css';
 import './orbit-settings.css';
 
@@ -45,7 +45,7 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
   const reposRows = el('div', 'orbit-settings-repos');
   const renderRows = (rows: unknown) => {
     reposRows.replaceChildren();
-    const formatted = repoStatusRows(Array.isArray(rows) ? rows as any : []);
+    const formatted = repoStatusRows(Array.isArray(rows) ? rows as WatchedRepoRow[] : []);
     if (formatted.length === 0) {
       reposRows.append(el('p', 'orbit-settings-note', 'No repositories are saved yet.'));
       return;
