@@ -1,18 +1,18 @@
 {
- "branch": "feat/watched-repos-status-r4",
+ "branch": "feat/watched-repos-status-r5",
  "contract_id": "orbit-watched-repos-status",
- "contract_sha256": "46057bbcb900238aff610960830d9e3aa75b86fe25f5d25bee0d9a7d950b81c4",
+ "contract_sha256": "3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c",
  "derived_from": {
-  "approved_at": "2026-12-02T03:32:35Z",
-  "approved_by": "Kyle: approved: orbit-watched-repos-status 46057bbcb900238aff610960830d9e3aa75b86fe25f5d25bee0d9a7d950b81c4 (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
-  "contract": ".rizzstack/contracts/46057bbcb900238aff610960830d9e3aa75b86fe25f5d25bee0d9a7d950b81c4.json"
+  "approved_at": "2026-12-02T20:44:12Z",
+  "approved_by": "Kyle (delegated to the outside reviewer, 2026-12-02 15:37 America/Toronto): approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
+  "contract": ".rizzstack/contracts/3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c.json"
  },
  "id": "orbit-watched-repos-status",
  "lease_version": "rizzstack.lease/1",
  "review": {
-  "approved_at": "2026-12-02T03:32:35Z",
-  "approved_by": "Kyle: approved: orbit-watched-repos-status 46057bbcb900238aff610960830d9e3aa75b86fe25f5d25bee0d9a7d950b81c4 (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
-  "note": "contract_sha256 names the approved frozen contract; scope and source_rev are its verbatim scope",
+  "approved_at": "2026-12-02T20:44:12Z",
+  "approved_by": "Kyle (delegated to the outside reviewer, 2026-12-02 15:37 America/Toronto): approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
+  "note": "contract_sha256 names the approved frozen contract; the slice branch carries #130's server code on the RED, bundle included in scope",
   "status": "frozen"
  },
  "scope": {
@@ -22,7 +22,8 @@
    "src/watched-repos-view.ts",
    "src/orbit-settings.ts",
    "docs/CONFIG.md",
-   "docs/ONBOARDING-GITHUB.md"
+   "docs/ONBOARDING-GITHUB.md",
+   "hermes-plugin/orbit-source.tar.gz"
   ],
   "prohibited": [
    ".github/**",
@@ -45,7 +46,7 @@
    "tests/watched-repos-view.test.mjs"
   ]
  },
- "slice": "A",
+ "slice": "WA",
  "source_rev": "df730fecd9f12edaee899b2f61cbc7bd21563a8d",
  "verify_sha": "df730fecd9f12edaee899b2f61cbc7bd21563a8d"
 }
