@@ -188,6 +188,63 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     return { ok: true, repos };
   }
 
+  const REPO_PATTERN = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
+  /**
+   * Refresh the saved watch list once, on explicit request. Never called from a
+   * read or a save. Rows fail soft and never carry the token or an upstream
+   * error body.
+   */
+  async function refreshRepos(repos) {
+    const refreshedAt = new Date(now()).toISOString();
+    const list = Array.isArray(repos) ? repos : [];
+    if (list.length > 50) throw statusError('Watch at most 50 repositories.', 400);
+    if (!stored()) throw statusError('Connect GitHub to refresh watched repositories.', 409);
+    if (list.length === 0) return { ok: true, rows: [], refreshedAt };
+    const version = generation;
+    const token = fs.readFileSync(tokenFile, 'utf8');
+    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'orbit-desktop' };
+    const rows = [];
+    for (const repo of list) {
+      if (typeof repo !== 'string' || !REPO_PATTERN.test(repo)) {
+        rows.push({ repo: String(repo ?? ''), ok: false, error: 'github_unavailable' });
+        continue;
+      }
+      try {
+        const repoResponse = await call(`${apiBase}/repos/${repo}`, { headers });
+        if (!repoResponse.ok) throw Error('unavailable');
+        const info = await repoResponse.json();
+        const defaultBranch = info?.default_branch;
+        if (typeof defaultBranch !== 'string' || !defaultBranch) throw Error('unavailable');
+        const runsResponse = await call(`${apiBase}/repos/${repo}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=1`, { headers });
+        if (!runsResponse.ok) throw Error('unavailable');
+        const runs = await runsResponse.json();
+        if (!Array.isArray(runs?.workflow_runs)) throw Error('unavailable');
+        const pullsResponse = await call(`${apiBase}/repos/${repo}/pulls?state=open&per_page=100`, { headers });
+        if (!pullsResponse.ok) throw Error('unavailable');
+        const pulls = await pullsResponse.json();
+        if (!Array.isArray(pulls)) throw Error('unavailable');
+        const run = runs.workflow_runs[0];
+        const ci = run && typeof run === 'object'
+          ? { status: typeof run.status === 'string' ? run.status : 'unknown', conclusion: typeof run.conclusion === 'string' ? run.conclusion : null }
+          : null;
+        rows.push({
+          repo,
+          ok: true,
+          defaultBranch,
+          pushedAt: typeof info?.pushed_at === 'string' ? info.pushed_at : null,
+          ci,
+          openPrs: pulls.length,
+          openPrsCapped: pulls.length >= 100,
+        });
+      } catch {
+        rows.push({ repo, ok: false, error: 'github_unavailable' });
+      }
+    }
+    if (generation !== version) throw statusError('GitHub connection changed. Refresh again.', 409);
+    return { ok: true, rows, refreshedAt };
+  }
+
   /** Routes below /github: GET status, POST token, POST device/start, POST device/poll, POST|DELETE disconnect, GET repos. */
   async function route(method, parts, body) {
     if (parts.length === 0 && method === 'GET') return view();
@@ -200,5 +257,5 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     throw statusError('Not found.', 404);
   }
 
-  return { status: async () => view(), connectToken, disconnect, deviceStart, devicePoll, listRepos, route, connected: stored };
+  return { status: async () => view(), connectToken, disconnect, deviceStart, devicePoll, listRepos, refreshRepos, route, connected: stored };
 }
