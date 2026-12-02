@@ -184,3 +184,70 @@ test('only https or loopback http API bases are accepted', async t => {
   assert.throws(() => createGithubConnection({ runtimeDir, env: { ORBIT_GITHUB_WEB: 'file:///etc' } }), /https/);
   assert.doesNotThrow(() => createGithubConnection({ runtimeDir, env: { ORBIT_GITHUB_API: 'http://127.0.0.1:9999', ORBIT_GITHUB_WEB: 'https://ghe.example.com' } }));
 });
+
+/** A fake GitHub that answers the three watched-repo endpoints. */
+function fakeReposGithub({ failRepo = '' } = {}) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url);
+    const call = `${u.pathname}${u.search}`;
+    calls.push({ call, auth: Boolean(init.headers?.Authorization ?? init.headers?.authorization) });
+    if (u.pathname === '/user') return reply(200, { login: 'octocat' });
+    const parts = u.pathname.split('/').filter(Boolean);
+    const repo = `${parts[1]}/${parts[2]}`;
+    const kind = parts.slice(3).join('/');
+    if (repo === failRepo) return reply(500, { message: 'boom' });
+    if (kind === '') return reply(200, { full_name: repo, default_branch: 'main', pushed_at: '2026-12-01T12:00:00Z' });
+    if (kind === 'actions/runs') return reply(200, { workflow_runs: [{ status: 'completed', conclusion: 'success' }] });
+    if (kind === 'pulls') return reply(200, [{ number: 1 }, { number: 2 }]);
+    return reply(404, {});
+  };
+  return { fetchImpl, calls };
+}
+
+test('watched-repo refresh: an empty list makes no GitHub call', async t => {
+  const gh = fakeReposGithub();
+  const conn = createGithubConnection({ runtimeDir: tmp(t), env: {}, fetchImpl: gh.fetchImpl });
+  await conn.connectToken(TOKEN);
+  const before = gh.calls.length;
+  const out = await conn.refreshRepos([]);
+  assert.deepEqual(out.rows, []);
+  assert.equal(typeof out.refreshedAt, 'string');
+  assert.equal(gh.calls.length, before, 'an empty list must not touch GitHub');
+});
+
+test('watched-repo refresh: disconnected refuses without a call', async t => {
+  const gh = fakeReposGithub();
+  const conn = createGithubConnection({ runtimeDir: tmp(t), env: {}, fetchImpl: gh.fetchImpl });
+  await assert.rejects(conn.refreshRepos(['octo/one']), /Connect GitHub/);
+  assert.equal(gh.calls.length, 0);
+});
+
+test('watched-repo refresh: one row per repo, fail-soft, token never echoed', async t => {
+  const gh = fakeReposGithub({ failRepo: 'octo/two' });
+  const conn = createGithubConnection({ runtimeDir: tmp(t), env: {}, fetchImpl: gh.fetchImpl });
+  await conn.connectToken(TOKEN);
+  const before = gh.calls.length;
+  const out = await conn.refreshRepos(['octo/one', 'octo/two']);
+  assert.equal(out.ok, true);
+  assert.equal(out.rows.length, 2);
+  assert.deepEqual(out.rows[0], {
+    repo: 'octo/one', ok: true, defaultBranch: 'main', pushedAt: '2026-12-01T12:00:00Z',
+    ci: { status: 'completed', conclusion: 'success' }, openPrs: 2,
+  });
+  assert.deepEqual(out.rows[1], { repo: 'octo/two', ok: false, error: 'github_unavailable' });
+  const made = gh.calls.slice(before);
+  for (const call of made) assert.equal(call.auth, true, 'every refresh call carries the token');
+  assert.ok(made.some(call => call.call.startsWith('/repos/octo/one/actions/runs?branch=main')));
+  assert.ok(made.some(call => call.call.startsWith('/repos/octo/one/pulls?state=open')));
+  noLeak(out, TOKEN);
+});
+
+test('watched-repo refresh: more than 50 repos refuses', async t => {
+  const gh = fakeReposGithub();
+  const conn = createGithubConnection({ runtimeDir: tmp(t), env: {}, fetchImpl: gh.fetchImpl });
+  await conn.connectToken(TOKEN);
+  const repos = Array.from({ length: 51 }, (_, index) => `octo/r${index}`);
+  await assert.rejects(conn.refreshRepos(repos), /50/);
+  assert.equal(gh.calls.length, 1, 'only the connect call happened');
+});
