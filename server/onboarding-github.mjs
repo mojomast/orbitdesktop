@@ -188,6 +188,92 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     return { ok: true, repos };
   }
 
+  const REPO_PATTERN = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
+  /**
+   * Refresh the saved watch list once, on explicit request. Never called from a
+   * read or a save. Rows fail soft and never carry the token or an upstream
+   * error body.
+   */
+  async function refreshRepos(repos) {
+    const refreshedAt = new Date(now()).toISOString();
+    if (!Array.isArray(repos)) throw statusError('The watch list must be a list of repository names.', 400);
+    if (repos.length > 50) throw statusError('Watch at most 50 repositories.', 400);
+    if (!stored()) throw statusError('Connect GitHub to refresh watched repositories.', 409);
+    if (repos.length === 0) return { ok: true, rows: [], refreshedAt };
+    const version = generation;
+    const token = fs.readFileSync(tokenFile, 'utf8');
+    const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'orbit-desktop' };
+    const assertVersion = () => {
+      if (generation !== version) throw statusError('GitHub connection changed. Refresh again.', 409);
+    };
+    const leaked = value => typeof value === 'string' && value.includes(token);
+    const rows = [];
+    for (const repo of repos) {
+      if (typeof repo !== 'string') {
+        rows.push({ repo: '<invalid>', ok: false, error: 'github_unavailable' });
+        continue;
+      }
+      const dotSegment = repo.split('/').some(segment => segment === '.' || segment === '..');
+      if (leaked(repo)) {
+        rows.push({ repo: '<redacted>', ok: false, error: 'github_unavailable' });
+        continue;
+      }
+      if (!REPO_PATTERN.test(repo) || dotSegment) {
+        rows.push({ repo, ok: false, error: 'github_unavailable' });
+        continue;
+      }
+      try {
+        assertVersion();
+        const repoResponse = await call(`${apiBase}/repos/${repo}`, { headers });
+        assertVersion();
+        if (!repoResponse.ok) throw Error('unavailable');
+        const info = await repoResponse.json();
+        const defaultBranch = info?.default_branch;
+        if (typeof defaultBranch !== 'string' || !defaultBranch) throw Error('unavailable');
+        if (leaked(defaultBranch)) throw Error('unavailable');
+        assertVersion();
+        const runsResponse = await call(`${apiBase}/repos/${repo}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=1`, { headers });
+        assertVersion();
+        if (!runsResponse.ok) throw Error('unavailable');
+        const runs = await runsResponse.json();
+        if (!Array.isArray(runs?.workflow_runs)) throw Error('unavailable');
+        if (runs.workflow_runs.length > 1) throw Error('unavailable');
+        const run = runs.workflow_runs[0];
+        let ci = null;
+        if (runs.workflow_runs.length > 0) {
+          if (run === null || typeof run !== 'object' || Array.isArray(run)) throw Error('unavailable');
+          if (typeof run.status !== 'string') throw Error('unavailable');
+          if (run.conclusion !== null && typeof run.conclusion !== 'string') throw Error('unavailable');
+          ci = { status: run.status, conclusion: run.conclusion };
+        }
+        assertVersion();
+        const pullsResponse = await call(`${apiBase}/repos/${repo}/pulls?state=open&per_page=100`, { headers });
+        assertVersion();
+        if (!pullsResponse.ok) throw Error('unavailable');
+        const pulls = await pullsResponse.json();
+        if (!Array.isArray(pulls) || pulls.length > 100) throw Error('unavailable');
+        if (!pulls.every(pull => pull !== null && typeof pull === 'object' && !Array.isArray(pull) && Number.isInteger(pull.number) && pull.number > 0)) throw Error('unavailable');
+        const pushedAt = typeof info?.pushed_at === 'string' ? info.pushed_at : null;
+        if ([defaultBranch, pushedAt, ci?.status, ci?.conclusion].some(leaked)) throw Error('unavailable');
+        rows.push({
+          repo,
+          ok: true,
+          defaultBranch,
+          pushedAt,
+          ci,
+          openPrs: pulls.length,
+          openPrsCapped: pulls.length >= 100,
+        });
+      } catch (error) {
+        if (error?.status === 409) throw error;
+        rows.push({ repo, ok: false, error: 'github_unavailable' });
+      }
+    }
+    assertVersion();
+    return { ok: true, rows, refreshedAt };
+  }
+
   /** Routes below /github: GET status, POST token, POST device/start, POST device/poll, POST|DELETE disconnect, GET repos. */
   async function route(method, parts, body) {
     if (parts.length === 0 && method === 'GET') return view();
@@ -200,5 +286,5 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     throw statusError('Not found.', 404);
   }
 
-  return { status: async () => view(), connectToken, disconnect, deviceStart, devicePoll, listRepos, route, connected: stored };
+  return { status: async () => view(), connectToken, disconnect, deviceStart, devicePoll, listRepos, refreshRepos, route, connected: stored };
 }
