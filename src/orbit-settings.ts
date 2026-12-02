@@ -43,9 +43,9 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
   const reposStatus = el('p', 'orbit-settings-note');
   reposStatus.setAttribute('role', 'status');
   const reposRows = el('div', 'orbit-settings-repos');
-  const renderRows = (rows: unknown) => {
+  const renderRows = (rows: readonly WatchedRepoRow[]) => {
     reposRows.replaceChildren();
-    const formatted = repoStatusRows(Array.isArray(rows) ? rows as WatchedRepoRow[] : []);
+    const formatted = repoStatusRows(rows);
     if (formatted.length === 0) {
       reposRows.append(el('p', 'orbit-settings-note', 'No repositories are saved yet.'));
       return;
@@ -68,22 +68,29 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
       return;
     }
     refresh.disabled = true;
+    reposRows.replaceChildren();
     const authHeader = 'Bearer ' + sessionToken;
     try {
       const response = await fetch('/api/settings/repos/refresh', {
         method: 'POST',
         cache: 'no-store',
         credentials: 'same-origin',
-        headers: { Authorization: authHeader },
+        headers: { Authorization: authHeader }
       });
-      let data: any = null;
+      let data: unknown = null;
       try { data = await response.json(); } catch { data = null; }
       if (!response.ok) {
-        const message = typeof data?.error === 'string' && data.error.length > 0 && data.error.length <= 160 ? data.error : 'Could not refresh repository status.';
+        const failure = data as { error?: unknown } | null;
+        const message = typeof failure?.error === 'string' && failure.error.length > 0 && failure.error.length <= 160 ? failure.error : 'Could not refresh repository status.';
         reposStatus.textContent = message;
         return;
       }
-      renderRows(data?.rows);
+      const rows = (data as { rows?: unknown } | null)?.rows;
+      if (!Array.isArray(rows)) {
+        reposStatus.textContent = 'Could not refresh repository status.';
+        return;
+      }
+      renderRows(rows as readonly WatchedRepoRow[]);
     } catch {
       reposStatus.textContent = 'Could not refresh repository status.';
     } finally {

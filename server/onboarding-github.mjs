@@ -211,6 +211,10 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     const rows = [];
     for (const repo of repos) {
       const dotSegment = typeof repo === 'string' && repo.split('/').some(segment => segment === '.' || segment === '..');
+      if (leaked(repo)) {
+        rows.push({ repo: '<redacted>', ok: false, error: 'github_unavailable' });
+        continue;
+      }
       if (typeof repo !== 'string' || !REPO_PATTERN.test(repo) || dotSegment) {
         rows.push({ repo: String(repo ?? ''), ok: false, error: 'github_unavailable' });
         continue;
@@ -223,6 +227,7 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
         const info = await repoResponse.json();
         const defaultBranch = info?.default_branch;
         if (typeof defaultBranch !== 'string' || !defaultBranch) throw Error('unavailable');
+        if (leaked(defaultBranch)) throw Error('unavailable');
         assertVersion();
         const runsResponse = await call(`${apiBase}/repos/${repo}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=1`, { headers });
         assertVersion();
@@ -233,9 +238,9 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
         let ci = null;
         if (runs.workflow_runs.length > 0) {
           if (run === null || typeof run !== 'object' || Array.isArray(run)) throw Error('unavailable');
-          if ('status' in run && typeof run.status !== 'string') throw Error('unavailable');
-          if (run.conclusion !== undefined && run.conclusion !== null && typeof run.conclusion !== 'string') throw Error('unavailable');
-          ci = { status: typeof run.status === 'string' ? run.status : 'unknown', conclusion: typeof run.conclusion === 'string' ? run.conclusion : null };
+          if (typeof run.status !== 'string') throw Error('unavailable');
+          if (run.conclusion !== null && typeof run.conclusion !== 'string') throw Error('unavailable');
+          ci = { status: run.status, conclusion: run.conclusion };
         }
         assertVersion();
         const pullsResponse = await call(`${apiBase}/repos/${repo}/pulls?state=open&per_page=100`, { headers });
@@ -243,6 +248,7 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
         if (!pullsResponse.ok) throw Error('unavailable');
         const pulls = await pullsResponse.json();
         if (!Array.isArray(pulls)) throw Error('unavailable');
+        if (!pulls.every(pull => pull !== null && typeof pull === 'object' && !Array.isArray(pull))) throw Error('unavailable');
         const pushedAt = typeof info?.pushed_at === 'string' ? info.pushed_at : null;
         if ([defaultBranch, pushedAt, ci?.status, ci?.conclusion].some(leaked)) throw Error('unavailable');
         rows.push({
