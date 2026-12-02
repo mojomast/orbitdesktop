@@ -25,15 +25,19 @@ export interface WatchedRepoStatusRow {
 export function repoStatusRows(rows: readonly WatchedRepoRow[]): WatchedRepoStatusRow[] {
   if (!Array.isArray(rows) || rows.length === 0) return [];
   return rows.map(row => {
-    if (!row?.ok) return { repo: row?.repo ?? '', state: 'unavailable', detail: 'Could not refresh this repository.' };
-    if (!Number.isInteger(row.openPrs) || row.openPrs < 0) return { repo: row.repo ?? '', state: 'unavailable', detail: 'Could not refresh this repository.' };
-    const branch = row.defaultBranch || 'unknown branch';
+    const unavailable = 'Could not refresh this repository.';
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) return { repo: '', state: 'unavailable', detail: unavailable };
+    if (typeof row.repo !== 'string' || !row.repo) return { repo: '', state: 'unavailable', detail: unavailable };
+    const repo = row.repo;
+    if (typeof row.ok !== 'boolean' || !row.ok) return { repo, state: 'unavailable', detail: unavailable };
+    if (!Number.isInteger(row.openPrs) || row.openPrs < 0) return { repo, state: 'unavailable', detail: unavailable };
+    const branch = typeof row.defaultBranch === 'string' && row.defaultBranch ? row.defaultBranch : 'unknown branch';
     const conclusion = row.ci && row.ci.conclusion ? row.ci.conclusion : 'unknown';
     const count = row.openPrs;
     const suffix = row.openPrsCapped ? '+' : '';
     const plural = count === 1 && !row.openPrsCapped ? ' PR' : ' PRs';
     return {
-      repo: row.repo,
+      repo,
       state: 'ok',
       detail: `${branch} · CI ${conclusion} · ${count}${suffix} open${plural}`,
     };

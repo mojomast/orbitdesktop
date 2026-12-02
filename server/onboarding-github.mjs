@@ -210,13 +210,17 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
     const leaked = value => typeof value === 'string' && value.includes(token);
     const rows = [];
     for (const repo of repos) {
-      const dotSegment = typeof repo === 'string' && repo.split('/').some(segment => segment === '.' || segment === '..');
+      if (typeof repo !== 'string') {
+        rows.push({ repo: '<invalid>', ok: false, error: 'github_unavailable' });
+        continue;
+      }
+      const dotSegment = repo.split('/').some(segment => segment === '.' || segment === '..');
       if (leaked(repo)) {
         rows.push({ repo: '<redacted>', ok: false, error: 'github_unavailable' });
         continue;
       }
-      if (typeof repo !== 'string' || !REPO_PATTERN.test(repo) || dotSegment) {
-        rows.push({ repo: String(repo ?? ''), ok: false, error: 'github_unavailable' });
+      if (!REPO_PATTERN.test(repo) || dotSegment) {
+        rows.push({ repo, ok: false, error: 'github_unavailable' });
         continue;
       }
       try {
@@ -247,8 +251,8 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
         assertVersion();
         if (!pullsResponse.ok) throw Error('unavailable');
         const pulls = await pullsResponse.json();
-        if (!Array.isArray(pulls)) throw Error('unavailable');
-        if (!pulls.every(pull => pull !== null && typeof pull === 'object' && !Array.isArray(pull))) throw Error('unavailable');
+        if (!Array.isArray(pulls) || pulls.length > 100) throw Error('unavailable');
+        if (!pulls.every(pull => pull !== null && typeof pull === 'object' && !Array.isArray(pull) && Number.isInteger(pull.number) && pull.number > 0)) throw Error('unavailable');
         const pushedAt = typeof info?.pushed_at === 'string' ? info.pushed_at : null;
         if ([defaultBranch, pushedAt, ci?.status, ci?.conclusion].some(leaked)) throw Error('unavailable');
         rows.push({

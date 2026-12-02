@@ -63,12 +63,12 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
   const refresh = button('Refresh statuses', 'Refresh watched repository statuses', () => { void refreshStatuses(); }, 'small-button');
   const refreshStatuses = async () => {
     reposStatus.textContent = '';
+    reposRows.replaceChildren();
     if (!sessionToken) {
       reposStatus.textContent = 'Connect host first to refresh watched repositories.';
       return;
     }
     refresh.disabled = true;
-    reposRows.replaceChildren();
     const authHeader = 'Bearer ' + sessionToken;
     try {
       const response = await fetch('/api/settings/repos/refresh', {
@@ -85,12 +85,12 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
         reposStatus.textContent = message;
         return;
       }
-      const rows = (data as { rows?: unknown } | null)?.rows;
-      if (!Array.isArray(rows)) {
+      const payload = data as { ok?: unknown; rows?: unknown } | null;
+      if (payload?.ok !== true || !Array.isArray(payload.rows)) {
         reposStatus.textContent = 'Could not refresh repository status.';
         return;
       }
-      renderRows(rows as readonly WatchedRepoRow[]);
+      renderRows(payload.rows as readonly WatchedRepoRow[]);
     } catch {
       reposStatus.textContent = 'Could not refresh repository status.';
     } finally {
