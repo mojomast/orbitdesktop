@@ -1,0 +1,198 @@
+{
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "regression": false,
+      "statement": "An explicit refresh fetches one row per watched repository and returns {repo, ok:true, defaultBranch, pushedAt, ci:{status, conclusion}|null, openPrs}. For each repository it makes three reads: GET /repos/{repo}, GET /repos/{repo}/actions/runs?branch=<default>&per_page=1 (the newest run) and GET /repos/{repo}/pulls?state=open&per_page=100 (open count). Every call carries the stored token in the Authorization header; the token appears in no response payload, error message or log line.",
+      "tests": [
+        "tests/onboarding-github.test.mjs::watched-repo refresh: one row per repo, fail-soft, token never echoed"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-002",
+      "regression": false,
+      "statement": "The refresh is inert without work to do: an empty list returns empty rows and makes no GitHub call; a disconnected connection refuses with a 'Connect GitHub' message and makes no call; more than 50 repositories refuses and makes no call beyond any prior connect.",
+      "tests": [
+        "tests/onboarding-github.test.mjs::watched-repo refresh: an empty list makes no GitHub call",
+        "tests/onboarding-github.test.mjs::watched-repo refresh: disconnected refuses without a call",
+        "tests/onboarding-github.test.mjs::watched-repo refresh: more than 50 repos refuses"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-003",
+      "regression": false,
+      "statement": "One repository's failure does not fail the batch: a non-ok GitHub response (or an unreadable payload) yields that row as {repo, ok:false, error:'github_unavailable'} while every other row is still returned and the whole call resolves ok:true.",
+      "tests": [
+        "tests/onboarding-github.test.mjs::watched-repo refresh: one row per repo, fail-soft, token never echoed"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-004",
+      "regression": false,
+      "statement": "The route is POST-only and explicit: POST /api/onboarding/repos/refresh and POST /api/settings/repos/refresh return the refresh document; GET on that path is 405; GET and PUT /api/settings/repos never call GitHub, and a GET after a refresh makes no new call. The watch list stays inert until the owner presses refresh; nothing polls in the background.",
+      "tests": [
+        "tests/onboarding-wiring.test.mjs::watched repos: refresh is POST-only and reading the list never touches GitHub"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-005",
+      "regression": false,
+      "statement": "The Settings view formatter is pure and total: ok rows read '<branch> \u00b7 CI <conclusion|unknown> \u00b7 <n> open PR(s)' with a singular for one, failed rows read 'unavailable' / 'Could not refresh this repository.', and an empty input renders no rows.",
+      "tests": [
+        "tests/watched-repos-view.test.mjs::an ok row carries the branch, CI conclusion and open PRs",
+        "tests/watched-repos-view.test.mjs::one open PR is singular and a missing CI run says unknown",
+        "tests/watched-repos-view.test.mjs::a failed row reads unavailable without throwing",
+        "tests/watched-repos-view.test.mjs::empty input renders nothing"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-006",
+      "regression": false,
+      "statement": "docs/CONFIG.md and docs/ONBOARDING-GITHUB.md say exactly that the stored list is inert and the status facts (default branch, last push, latest CI conclusion, open PR count) are fetched only on an explicit Refresh status action, with no background poll, no fetch on load and no token in any payload. The earlier 'does not fetch commits, pull requests, CI runs or repository contents' sentence is replaced by that wording.",
+      "tests": [],
+      "verification": "review"
+    }
+  ],
+  "assumptions": [
+    "GitHub's repository, actions-runs and pulls endpoints are the only reads the status needs; the first page of pulls is enough for a count labelled as open PRs.",
+    "The stored GitHub token remains owned by onboarding-github.mjs; the new method reads it internally and never exposes it to a route."
+  ],
+  "authorization": {
+    "human_gates": [
+      "merge",
+      "tag",
+      "release",
+      "deploy",
+      "publish",
+      "post"
+    ],
+    "not_authorized": [
+      "merge",
+      "tag",
+      "release",
+      "deploy",
+      "publish",
+      "force-push",
+      "branch deletion",
+      "edit approved tests",
+      "ruleset or settings changes",
+      "app or key changes"
+    ]
+  },
+  "contract_version": "acdd/1",
+  "dependencies": [],
+  "evidence_required": [
+    "red",
+    "green",
+    "review",
+    "security"
+  ],
+  "id": "orbit-watched-repos-status",
+  "interfaces": [
+    {
+      "change": "add",
+      "kind": "function",
+      "name": "refreshRepos"
+    },
+    {
+      "change": "add",
+      "kind": "module",
+      "name": "src/watched-repos-view.ts"
+    },
+    {
+      "change": "modify",
+      "kind": "http",
+      "name": "POST /api/{onboarding,settings}/repos/refresh"
+    }
+  ],
+  "notes": [
+    "Owner-approved feature A (2026-12-02): an opt-in, on-demand watched-repos status panel. The stored observability.repos list and the GitHub connection already exist on main (615d8e3e); orbitdesktop#27 is superseded by main and was closed, branch kept.",
+    "The documented boundary changes deliberately: docs/CONFIG.md currently says the list does not fetch commits, pull requests, CI runs or repository contents. The owner approved replacing that with 'fetched only on an explicit Refresh status action' (see AC-006).",
+    "No background polling: the only caller is the POST route; GET and PUT of the list never reach GitHub. Tests observe the fake fetch call count before and after a read.",
+    "At baseline: the four new onboarding-github cases fail with 'refreshRepos is not a function'; the wiring case fails with 404 where 405 is required; the view test cannot import the missing module. Existing tests in those files are unchanged and pass.",
+    "RED branch red/watched-repos-status carries one tests-only commit ee1902758b1b6dad4d886bb763d65b48c4baa88f whose parent is 615d8e3ea7944160466ee9fc3848efd1f3f16187 (current main)."
+  ],
+  "outcome": {
+    "observable_behavior": [
+      "Settings shows a Refresh status action for the watched repositories",
+      "only pressing it fetches default branch, last push, latest CI conclusion and open PR count",
+      "one failing repository shows as unavailable without blanking the others",
+      "reading or saving the list never contacts GitHub",
+      "the documentation says the status is fetched only on an explicit refresh"
+    ],
+    "summary": "The watched-repositories list becomes readable as live status, but only when the owner explicitly refreshes it; nothing polls and the token never leaves the connection module."
+  },
+  "review": {
+    "status": "approved",
+    "approved_by": "Kyle: approved: orbit-watched-repos-status 3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa (RED ee1902758b1b6dad4d886bb763d65b48c4baa88f on red/watched-repos-status).",
+    "approved_at": "2026-12-02T03:03:30Z",
+    "contract_sha256": "3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa"
+  },
+  "risk": {
+    "blast_radius": "A new read-only GitHub call path in the optional connection module, one POST route and a Settings panel. The token stays in the existing private file; no write, merge or repo-setting path is touched. A GitHub outage degrades to per-row 'unavailable'.",
+    "reasons": [
+      "adds an outbound GitHub read path",
+      "changes a documented no-fetch boundary",
+      "touches Settings UI"
+    ],
+    "tier": "medium"
+  },
+  "scope": {
+    "assigned_files": [
+      "server/onboarding-github.mjs",
+      "server/onboarding-wiring.mjs",
+      "src/watched-repos-view.ts",
+      "src/orbit-settings.ts",
+      "docs/CONFIG.md",
+      "docs/ONBOARDING-GITHUB.md"
+    ],
+    "prohibited": [
+      ".github/**",
+      ".rizzstack/**",
+      "policy/**",
+      "package.json",
+      "package-lock.json",
+      "CHANGELOG.md",
+      "server/index.mjs",
+      "src/onboarding-steps.ts",
+      "src/onboarding-repos-input.ts"
+    ],
+    "read_only": [
+      "tests/onboarding-github-ui.test.mjs",
+      "server/orbit-config.mjs"
+    ],
+    "test_files": [
+      "tests/onboarding-github.test.mjs",
+      "tests/onboarding-wiring.test.mjs",
+      "tests/watched-repos-view.test.mjs"
+    ]
+  },
+  "source_rev": "ee1902758b1b6dad4d886bb763d65b48c4baa88f",
+  "supersedes": [],
+  "targets": [
+    {
+      "base": "615d8e3ea7944160466ee9fc3848efd1f3f16187",
+      "red": "ee1902758b1b6dad4d886bb763d65b48c4baa88f",
+      "red_branch": "red/watched-repos-status",
+      "repo": "mojomast/orbitdesktop"
+    }
+  ],
+  "tdd": {
+    "applicable": false,
+    "reason": "node:test suite; bundlebees TDD collection is pytest-only. The frozen test is the RED commit and fails on source_rev before the implementation.",
+    "test_first": true
+  },
+  "title": "Orbit: watched-repositories status refreshes only on an explicit action",
+  "verification": {
+    "commands": [
+      "node --test tests/onboarding-github.test.mjs tests/onboarding-wiring.test.mjs",
+      "node --experimental-strip-types --test tests/watched-repos-view.test.mjs"
+    ],
+    "independent": true
+  }
+}

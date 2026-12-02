@@ -1,0 +1,51 @@
+{
+ "branch": "feat/watched-repos-status",
+ "contract_id": "orbit-watched-repos-status",
+ "contract_sha256": "3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa",
+ "derived_from": {
+  "approved_at": "2026-12-02T03:03:30Z",
+  "approved_by": "Kyle: approved: orbit-watched-repos-status 3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa (RED ee1902758b1b6dad4d886bb763d65b48c4baa88f on red/watched-repos-status).",
+  "contract": ".rizzstack/contracts/3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa.json"
+ },
+ "id": "orbit-watched-repos-status",
+ "lease_version": "rizzstack.lease/1",
+ "review": {
+  "approved_at": "2026-12-02T03:03:30Z",
+  "approved_by": "Kyle: approved: orbit-watched-repos-status 3d2a67a33fb3f377ff14502052a438644cfec5f0cd64fd925d35a4066aa56cfa (RED ee1902758b1b6dad4d886bb763d65b48c4baa88f on red/watched-repos-status).",
+  "note": "contract_sha256 names the approved frozen contract; scope and source_rev are its verbatim scope",
+  "status": "frozen"
+ },
+ "scope": {
+  "assigned_files": [
+   "server/onboarding-github.mjs",
+   "server/onboarding-wiring.mjs",
+   "src/watched-repos-view.ts",
+   "src/orbit-settings.ts",
+   "docs/CONFIG.md",
+   "docs/ONBOARDING-GITHUB.md"
+  ],
+  "prohibited": [
+   ".github/**",
+   ".rizzstack/**",
+   "policy/**",
+   "package.json",
+   "package-lock.json",
+   "CHANGELOG.md",
+   "server/index.mjs",
+   "src/onboarding-steps.ts",
+   "src/onboarding-repos-input.ts"
+  ],
+  "read_only": [
+   "tests/onboarding-github-ui.test.mjs",
+   "server/orbit-config.mjs"
+  ],
+  "test_files": [
+   "tests/onboarding-github.test.mjs",
+   "tests/onboarding-wiring.test.mjs",
+   "tests/watched-repos-view.test.mjs"
+  ]
+ },
+ "slice": "A",
+ "source_rev": "ee1902758b1b6dad4d886bb763d65b48c4baa88f",
+ "verify_sha": "ee1902758b1b6dad4d886bb763d65b48c4baa88f"
+}
