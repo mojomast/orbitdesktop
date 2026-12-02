@@ -188,3 +188,66 @@ test('host permissions: every agent starts at none, deploy needs explicit confir
   const changes = (audit.data.records ?? audit.data.entries ?? []).filter(entry => entry.status === 'permission').map(entry => entry.argv.slice(1).join(' '));
   assert.deepEqual(changes, ['my-agent-2 none read', 'setup none deploy']);
 });
+
+function wiringReply(status, body) {
+  return { ok: status >= 200 && status < 300, status, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+}
+
+test('watched repos: refresh is POST-only, explicit and never fetched by a read or save', async t => {
+  const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-wiring-repos-'));
+  t.after(() => fs.rmSync(runtimeDir, { recursive: true, force: true }));
+  const GH = 'ghp_' + 'x'.repeat(24);
+  const calls = [];
+  const githubFetch = async url => {
+    const u = new URL(url);
+    calls.push(`${u.pathname}${u.search}`);
+    if (u.pathname === '/user') return wiringReply(200, { login: 'octocat' });
+    const parts = u.pathname.split('/').filter(Boolean);
+    const repo = `${parts[1]}/${parts[2]}`;
+    const kind = parts.slice(3).join('/');
+    if (kind === '') return wiringReply(200, { full_name: repo, default_branch: 'main', pushed_at: '2026-12-01T12:00:00Z' });
+    if (kind === 'actions/runs') return wiringReply(200, { workflow_runs: [{ status: 'completed', conclusion: 'success' }] });
+    if (kind === 'pulls') return wiringReply(200, [{ number: 1 }]);
+    return wiringReply(404, {});
+  };
+  const setup = createOrbitSetup({ runtimeDir, env: {}, githubFetch });
+  const call = async (method, pathname, body, bearer = 'Bearer owner') => {
+    const res = fakeRes();
+    const req = fakeReq(method, body);
+    if (bearer) req.headers = { authorization: bearer };
+    await setup.handle(req, res, new URL(`http://127.0.0.1${pathname}`));
+    return { status: res.status, data: JSON.parse(res.body || '{}') };
+  };
+
+  const beforeConnect = calls.length;
+  assert.equal((await call('POST', '/api/onboarding/github/token', { token: GH })).status, 200);
+  assert.equal(calls.length, beforeConnect + 1, 'only the connect verification touched GitHub');
+
+  const beforeSave = calls.length;
+  assert.equal((await call('PUT', '/api/settings/repos', { repos: ['octo/one', 'octo/two'] })).status, 200);
+  assert.equal(calls.length, beforeSave, 'saving the list must not fetch');
+  assert.equal((await call('GET', '/api/settings/repos')).status, 200);
+  assert.equal(calls.length, beforeSave, 'reading the list must not fetch');
+
+  assert.equal((await call('GET', '/api/settings/repos/refresh')).status, 405);
+  assert.equal(calls.length, beforeSave, 'a GET on the refresh path must not fetch');
+
+  const refreshed = await call('POST', '/api/settings/repos/refresh', {});
+  assert.equal(refreshed.status, 200, JSON.stringify(refreshed.data));
+  assert.equal(refreshed.data.rows.length, 2);
+  assert.equal(refreshed.data.rows[0].ok, true);
+  assert.ok(calls.length > beforeSave, 'an explicit refresh does fetch');
+  assert.equal(JSON.stringify(refreshed.data).includes(GH), false);
+
+  const afterRefresh = calls.length;
+  assert.equal((await call('POST', '/api/onboarding/repos/refresh', {})).status, 200, 'the onboarding alias is the same route');
+  assert.ok(calls.length > afterRefresh, 'the alias also fetches');
+
+  const beforeAnon = calls.length;
+  assert.equal((await call('POST', '/api/settings/repos/refresh', {}, '')).status, 401);
+  assert.equal(calls.length, beforeAnon, 'an unauthorised caller must not fetch');
+
+  const afterAlias = calls.length;
+  assert.equal((await call('GET', '/api/settings/repos')).status, 200);
+  assert.equal(calls.length, afterAlias, 'the list stays inert after a refresh');
+});
