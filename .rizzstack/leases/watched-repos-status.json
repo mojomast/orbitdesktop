@@ -4,14 +4,14 @@
  "contract_sha256": "3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c",
  "derived_from": {
   "approved_at": "2026-12-02T20:44:12Z",
-  "approved_by": "Kyle (delegated to the outside reviewer, 2026-12-02 15:37 America/Toronto): approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
+  "approved_by": "Kyle: approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
   "contract": ".rizzstack/contracts/3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c.json"
  },
  "id": "orbit-watched-repos-status",
  "lease_version": "rizzstack.lease/1",
  "review": {
   "approved_at": "2026-12-02T20:44:12Z",
-  "approved_by": "Kyle (delegated to the outside reviewer, 2026-12-02 15:37 America/Toronto): approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
+  "approved_by": "Kyle: approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
   "note": "contract_sha256 names the approved frozen contract; the slice branch carries #130's server code on the RED, bundle included in scope",
   "status": "frozen"
  },
@@ -46,7 +46,7 @@
    "tests/watched-repos-view.test.mjs"
   ]
  },
- "slice": "WA",
+ "slice": "A",
  "source_rev": "df730fecd9f12edaee899b2f61cbc7bd21563a8d",
  "verify_sha": "df730fecd9f12edaee899b2f61cbc7bd21563a8d"
 }

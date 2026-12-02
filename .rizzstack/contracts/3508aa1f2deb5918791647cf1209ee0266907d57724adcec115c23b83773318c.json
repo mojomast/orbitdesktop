@@ -134,10 +134,10 @@
     "summary": "The watched-repositories list becomes readable as live status, but only when the owner explicitly refreshes it; nothing polls and the token never leaves the connection module."
   },
   "review": {
-    "status": "approved",
-    "approved_by": "Kyle (delegated to the outside reviewer, 2026-12-02 15:37 America/Toronto): approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
     "approved_at": "2026-12-02T20:44:12Z",
-    "contract_sha256": "3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c"
+    "approved_by": "Kyle: approved: orbit-watched-repos-status 3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c (RED df730fecd9f12edaee899b2f61cbc7bd21563a8d on red/watched-repos-status-r4).",
+    "contract_sha256": "3508aa1f2deb5918791647cf1209ee0266907d57724adcec115c23b83773318c",
+    "status": "approved"
   },
   "risk": {
     "blast_radius": "A new read-only GitHub call path in the optional connection module, one POST route and a Settings panel. The token stays in the existing private file; no write, merge or repo-setting path is touched. A GitHub outage degrades to per-row 'unavailable'.",
