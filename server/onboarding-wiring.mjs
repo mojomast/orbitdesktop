@@ -120,7 +120,7 @@ export function createOrbitSetup({
     github = createGithubConnection({ runtimeDir, env, log: safeLog, fetchImpl: githubFetch });
   } catch {
     safeLog('Invalid GitHub endpoint configuration; optional connection disabled.');
-    github = { connected: () => false, route() { throw Object.assign(Error('Invalid GitHub endpoint. Correct the host configuration or enter repositories manually.'), { status: 409 }); } };
+    github = { connected: () => false, refreshRepos() { throw Object.assign(Error('Invalid GitHub endpoint. Correct the host configuration or enter repositories manually.'), { status: 409 }); }, route() { throw Object.assign(Error('Invalid GitHub endpoint. Correct the host configuration or enter repositories manually.'), { status: 409 }); } };
   }
 
   function reposView() {
@@ -144,6 +144,12 @@ export function createOrbitSetup({
     }
     const method = String(req.method || 'GET').toUpperCase();
     const parts = rest.split('/').filter(Boolean);
+    if (parts[0] === 'repos' && parts.length === 2 && parts[1] === 'refresh') {
+      if (method !== 'POST') { json(res, 405, { ok: false, error: 'Method not allowed.' }); return true; }
+      const repos = store.load().observability?.repos ?? [];
+      json(res, 200, await github.refreshRepos(repos));
+      return true;
+    }
     if (parts[0] === 'repos' && parts.length === 1) {
       if (method === 'GET') json(res, 200, reposView());
       else if (method === 'PUT') json(res, 200, await putRepos(await readJson(req)));
