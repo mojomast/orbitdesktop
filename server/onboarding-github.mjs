@@ -197,51 +197,69 @@ export function createGithubConnection({ runtimeDir, fetchImpl = fetch, env = pr
    */
   async function refreshRepos(repos) {
     const refreshedAt = new Date(now()).toISOString();
-    const list = Array.isArray(repos) ? repos : [];
-    if (list.length > 50) throw statusError('Watch at most 50 repositories.', 400);
+    if (!Array.isArray(repos)) throw statusError('The watch list must be a list of repository names.', 400);
+    if (repos.length > 50) throw statusError('Watch at most 50 repositories.', 400);
     if (!stored()) throw statusError('Connect GitHub to refresh watched repositories.', 409);
-    if (list.length === 0) return { ok: true, rows: [], refreshedAt };
+    if (repos.length === 0) return { ok: true, rows: [], refreshedAt };
     const version = generation;
     const token = fs.readFileSync(tokenFile, 'utf8');
     const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'orbit-desktop' };
+    const assertVersion = () => {
+      if (generation !== version) throw statusError('GitHub connection changed. Refresh again.', 409);
+    };
+    const leaked = value => typeof value === 'string' && value.includes(token);
     const rows = [];
-    for (const repo of list) {
-      if (typeof repo !== 'string' || !REPO_PATTERN.test(repo)) {
+    for (const repo of repos) {
+      const dotSegment = typeof repo === 'string' && repo.split('/').some(segment => segment === '.' || segment === '..');
+      if (typeof repo !== 'string' || !REPO_PATTERN.test(repo) || dotSegment) {
         rows.push({ repo: String(repo ?? ''), ok: false, error: 'github_unavailable' });
         continue;
       }
       try {
+        assertVersion();
         const repoResponse = await call(`${apiBase}/repos/${repo}`, { headers });
+        assertVersion();
         if (!repoResponse.ok) throw Error('unavailable');
         const info = await repoResponse.json();
         const defaultBranch = info?.default_branch;
         if (typeof defaultBranch !== 'string' || !defaultBranch) throw Error('unavailable');
+        assertVersion();
         const runsResponse = await call(`${apiBase}/repos/${repo}/actions/runs?branch=${encodeURIComponent(defaultBranch)}&per_page=1`, { headers });
+        assertVersion();
         if (!runsResponse.ok) throw Error('unavailable');
         const runs = await runsResponse.json();
         if (!Array.isArray(runs?.workflow_runs)) throw Error('unavailable');
+        const run = runs.workflow_runs[0];
+        let ci = null;
+        if (runs.workflow_runs.length > 0) {
+          if (run === null || typeof run !== 'object' || Array.isArray(run)) throw Error('unavailable');
+          if ('status' in run && typeof run.status !== 'string') throw Error('unavailable');
+          if (run.conclusion !== undefined && run.conclusion !== null && typeof run.conclusion !== 'string') throw Error('unavailable');
+          ci = { status: typeof run.status === 'string' ? run.status : 'unknown', conclusion: typeof run.conclusion === 'string' ? run.conclusion : null };
+        }
+        assertVersion();
         const pullsResponse = await call(`${apiBase}/repos/${repo}/pulls?state=open&per_page=100`, { headers });
+        assertVersion();
         if (!pullsResponse.ok) throw Error('unavailable');
         const pulls = await pullsResponse.json();
         if (!Array.isArray(pulls)) throw Error('unavailable');
-        const run = runs.workflow_runs[0];
-        const ci = run && typeof run === 'object'
-          ? { status: typeof run.status === 'string' ? run.status : 'unknown', conclusion: typeof run.conclusion === 'string' ? run.conclusion : null }
-          : null;
+        const pushedAt = typeof info?.pushed_at === 'string' ? info.pushed_at : null;
+        if ([defaultBranch, pushedAt, ci?.status, ci?.conclusion].some(leaked)) throw Error('unavailable');
         rows.push({
           repo,
           ok: true,
           defaultBranch,
-          pushedAt: typeof info?.pushed_at === 'string' ? info.pushed_at : null,
+          pushedAt,
           ci,
           openPrs: pulls.length,
           openPrsCapped: pulls.length >= 100,
         });
-      } catch {
+      } catch (error) {
+        if (error?.status === 409) throw error;
         rows.push({ repo, ok: false, error: 'github_unavailable' });
       }
     }
-    if (generation !== version) throw statusError('GitHub connection changed. Refresh again.', 409);
+    assertVersion();
     return { ok: true, rows, refreshedAt };
   }
 

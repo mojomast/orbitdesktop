@@ -26,9 +26,10 @@ export function repoStatusRows(rows: readonly WatchedRepoRow[]): WatchedRepoStat
   if (!Array.isArray(rows) || rows.length === 0) return [];
   return rows.map(row => {
     if (!row?.ok) return { repo: row?.repo ?? '', state: 'unavailable', detail: 'Could not refresh this repository.' };
+    if (!Number.isInteger(row.openPrs) || row.openPrs < 0) return { repo: row.repo ?? '', state: 'unavailable', detail: 'Could not refresh this repository.' };
     const branch = row.defaultBranch || 'unknown branch';
     const conclusion = row.ci && row.ci.conclusion ? row.ci.conclusion : 'unknown';
-    const count = Number.isInteger(row.openPrs) ? row.openPrs : 0;
+    const count = row.openPrs;
     const suffix = row.openPrsCapped ? '+' : '';
     const plural = count === 1 && !row.openPrsCapped ? ' PR' : ' PRs';
     return {
