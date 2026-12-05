@@ -1,0 +1,172 @@
+{
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "regression": false,
+      "statement": "refreshResponseRows returns the rows of a well-formed response unchanged (including an empty list, ok: false rows, and ok rows with ci absent, null or with a null conclusion) and returns null for a response that is not an ok envelope with a row array.",
+      "tests": [
+        "tests/watched-repos-refresh.test.mjs::a well-formed response returns its rows unchanged",
+        "tests/watched-repos-refresh.test.mjs::an empty row list is a valid response",
+        "tests/watched-repos-refresh.test.mjs::a response that is not an ok envelope with a row array is rejected"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-002",
+      "regression": false,
+      "statement": "One malformed entry rejects the whole response: an entry that is not a plain object; one without a non-empty repo string or a boolean ok; an ok row without a non-empty string defaultBranch; an ok row without an integer openPrs from 0 to 100; an ok row whose ci is not absent, null or an object with a string or null conclusion.",
+      "tests": [
+        "tests/watched-repos-refresh.test.mjs::any entry that is not a plain object rejects the whole response",
+        "tests/watched-repos-refresh.test.mjs::an entry without a non-empty repo string or a boolean ok rejects the whole response",
+        "tests/watched-repos-refresh.test.mjs::an ok row without a non-empty string default branch rejects the whole response",
+        "tests/watched-repos-refresh.test.mjs::an ok row without an integer open count from 0 to 100 rejects the whole response",
+        "tests/watched-repos-refresh.test.mjs::an ok row whose ci is not null, absent or an object with a string or null conclusion rejects the whole response"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-003",
+      "regression": false,
+      "statement": "The settings dialog imports refreshResponseRows, calls it on the response data, and no longer casts payload.rows; only accepted rows reach renderRows.",
+      "tests": [
+        "tests/watched-repos-refresh.test.mjs::the settings dialog renders only what refreshResponseRows accepted"
+      ],
+      "verification": "test"
+    },
+    {
+      "id": "AC-004",
+      "regression": true,
+      "statement": "The row formatter is unchanged: the existing watched-repos-view cases pass as they are.",
+      "tests": [
+        "tests/watched-repos-view.test.mjs::an ok row carries the branch, CI conclusion and open PRs",
+        "tests/watched-repos-view.test.mjs::one open PR is singular and a missing CI run says unknown",
+        "tests/watched-repos-view.test.mjs::a failed row reads unavailable without throwing",
+        "tests/watched-repos-view.test.mjs::a full first page of pull requests reads 100+",
+        "tests/watched-repos-view.test.mjs::empty input renders nothing"
+      ],
+      "verification": "test"
+    }
+  ],
+  "authorization": {
+    "human_gates": [
+      "merge",
+      "tag",
+      "release",
+      "deploy",
+      "publish",
+      "post"
+    ],
+    "not_authorized": [
+      "merge",
+      "tag",
+      "release",
+      "deploy",
+      "publish",
+      "force-push",
+      "branch deletion",
+      "edit approved tests",
+      "ruleset or settings changes",
+      "app or key changes"
+    ]
+  },
+  "contract_version": "acdd/1",
+  "evidence_required": [
+    "red",
+    "green",
+    "review"
+  ],
+  "id": "orbit-refresh-validation",
+  "interfaces": [
+    {
+      "change": "add",
+      "kind": "function",
+      "name": "src/watched-repos-view.ts refreshResponseRows",
+      "notes": "refreshResponseRows(data: unknown): WatchedRepoRow[] | null. Returns data.rows unchanged when data is a plain object with ok === true and an array rows whose every entry is valid as the observable behaviour states; otherwise null. Pure; never throws."
+    },
+    {
+      "change": "modify",
+      "kind": "ui",
+      "name": "Orbit settings: Watched repositories, Refresh statuses",
+      "notes": "src/orbit-settings.ts imports refreshResponseRows and calls refreshResponseRows(data) on a 2xx response; null shows 'Could not refresh repository status.' and renders no rows; otherwise renderRows gets the returned rows. The `payload.rows as` cast is removed. Error, auth and network paths are unchanged."
+    },
+    {
+      "change": "modify",
+      "kind": "file",
+      "name": "hermes-plugin/orbit-source.tar.gz",
+      "notes": "Regenerated with scripts/bundle_hermes.py after the source edits, never hand-edited, so tests/test_orbit_bundle.py stays green."
+    }
+  ],
+  "notes": "Authored by the outside reviewer under the owner's overnight grant to draft contracts and REDs (2026-12-05); approval is the owner's line. Origin: card t_fa142f9a (the card says 'open-issue count'; the field the server sends and the view renders is openPrs, so the contract uses openPrs). The RED is one tests-only commit, 994d75d9 on red/orbit-refresh-validation, directly on base dc496ada (+tests/watched-repos-refresh.test.mjs, 9 cases, all failing at the base because refreshResponseRows does not exist; tests are not bundled, so the RED leaves the bundle unchanged). A prototype (+26 lines in the view, 4 lines changed in the dialog) passes all 9 and the 5 existing view cases. Bundle note: tests/test_orbit_bundle.py compares the committed tarball byte for byte with a rebuild, and the deflate stream depends on the zlib build; the reviewer's workspace has only zlib-ng and cannot reproduce even the base bundle, so the slice must regenerate the bundle on an interpreter with stock zlib (as CI's) and confirm that test there. The prototype's rebuilt bundle matched the committed one member for member at the base.",
+  "outcome": {
+    "observable_behavior": [
+      "a well-formed refresh response renders exactly as before",
+      "a response that is not {ok: true, rows: [...]}, or whose rows include any entry that is not a plain object, has no non-empty repo string or no boolean ok, renders no rows and shows 'Could not refresh repository status.'",
+      "an ok row without a non-empty string defaultBranch, without an integer openPrs from 0 to 100, or with a ci that is not absent, null or an object whose conclusion is a string or null, rejects the whole response the same way",
+      "failed rows (ok: false) are still valid and still render as unavailable"
+    ],
+    "summary": "The Settings dialog's Refresh statuses checks only that the response has ok: true and an array of rows, casts the rows to WatchedRepoRow[], and hands them to repoStatusRows, which tolerates bad rows one at a time (an ok row with no branch renders 'unknown branch'). Card t_fa142f9a asks for a whole-response check: a response with any malformed entry renders no rows at all and shows the existing 'Could not refresh repository status.' message. repoStatusRows keeps its per-row defences unchanged."
+  },
+  "risk": {
+    "blast_radius": "one client-side Settings panel; no server, route, token or GitHub call path changes",
+    "reasons": [
+      "a too-strict check would hide every status on one odd row",
+      "a too-loose check would keep rendering rows from a malformed response"
+    ],
+    "tier": "low"
+  },
+  "scope": {
+    "assigned_files": [
+      "src/watched-repos-view.ts",
+      "src/orbit-settings.ts",
+      "hermes-plugin/orbit-source.tar.gz"
+    ],
+    "prohibited": [
+      ".github/**",
+      ".rizzstack/**",
+      "policy/**",
+      "package.json",
+      "package-lock.json",
+      "CHANGELOG.md",
+      "server/**",
+      "scripts/**"
+    ],
+    "read_only": [
+      "tests/test_orbit_bundle.py",
+      "docs/CONFIG.md",
+      "docs/ONBOARDING-GITHUB.md"
+    ],
+    "test_files": [
+      "tests/watched-repos-refresh.test.mjs",
+      "tests/watched-repos-view.test.mjs"
+    ]
+  },
+  "source_rev": "994d75d9c9d82d7ae43585581a8e5bbf306b2e00",
+  "supersedes": [],
+  "targets": [
+    {
+      "base": "dc496ada244be3770b82b395c7732ed9eb499768",
+      "red": "994d75d9c9d82d7ae43585581a8e5bbf306b2e00",
+      "red_branch": "red/orbit-refresh-validation",
+      "repo": "mojomast/orbitdesktop"
+    }
+  ],
+  "tdd": {
+    "applicable": false,
+    "reason": "node:test suite; bundlebees TDD collection is pytest-only. The frozen test is the RED commit and fails on source_rev before the implementation.",
+    "test_first": true
+  },
+  "title": "the watched-repos refresh rejects a malformed response before any row renders",
+  "verification": {
+    "commands": [
+      "node --experimental-strip-types --test tests/watched-repos-refresh.test.mjs tests/watched-repos-view.test.mjs",
+      "python3 -m pytest -q tests/test_orbit_bundle.py"
+    ],
+    "independent": true
+  },
+  "review": {
+    "status": "approved",
+    "approved_by": "Kyle: approved: orbit-refresh-validation 54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee (RED 994d75d9c9d82d7ae43585581a8e5bbf306b2e00 on red/orbit-refresh-validation).",
+    "approved_at": "2026-12-05T03:52:31Z",
+    "contract_sha256": "54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee"
+  }
+}

@@ -1,0 +1,47 @@
+{
+ "branch": "feat/orbit-refresh-validation",
+ "contract_id": "orbit-refresh-validation",
+ "contract_sha256": "54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee",
+ "derived_from": {
+  "approved_at": "2026-12-05T03:52:31Z",
+  "approved_by": "Kyle: approved: orbit-refresh-validation 54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee (RED 994d75d9c9d82d7ae43585581a8e5bbf306b2e00 on red/orbit-refresh-validation).",
+  "contract": ".rizzstack/contracts/54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee.json"
+ },
+ "id": "orbit-refresh-validation",
+ "lease_version": "rizzstack.lease/1",
+ "review": {
+  "approved_at": "2026-12-05T03:52:31Z",
+  "approved_by": "Kyle: approved: orbit-refresh-validation 54cd84afb9abcbcfc01b8c27d73ca82de4f9174256253b87c7a86e07df1fedee (RED 994d75d9c9d82d7ae43585581a8e5bbf306b2e00 on red/orbit-refresh-validation).",
+  "note": "contract_sha256 names the approved frozen contract; scope and source_rev are its verbatim scope",
+  "status": "frozen"
+ },
+ "scope": {
+  "assigned_files": [
+   "src/watched-repos-view.ts",
+   "src/orbit-settings.ts",
+   "hermes-plugin/orbit-source.tar.gz"
+  ],
+  "prohibited": [
+   ".github/**",
+   ".rizzstack/**",
+   "policy/**",
+   "package.json",
+   "package-lock.json",
+   "CHANGELOG.md",
+   "server/**",
+   "scripts/**"
+  ],
+  "read_only": [
+   "tests/test_orbit_bundle.py",
+   "docs/CONFIG.md",
+   "docs/ONBOARDING-GITHUB.md"
+  ],
+  "test_files": [
+   "tests/watched-repos-refresh.test.mjs",
+   "tests/watched-repos-view.test.mjs"
+  ]
+ },
+ "slice": "ORBIT-REFRESH-VALIDATION",
+ "source_rev": "994d75d9c9d82d7ae43585581a8e5bbf306b2e00",
+ "verify_sha": "994d75d9c9d82d7ae43585581a8e5bbf306b2e00"
+}
