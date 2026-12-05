@@ -22,6 +22,32 @@ export interface WatchedRepoStatusRow {
   detail: string;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isValidCi(ci: unknown): boolean {
+  if (ci === undefined || ci === null) return true;
+  return isPlainObject(ci) && (ci.conclusion === null || typeof ci.conclusion === 'string');
+}
+
+function isValidRow(row: unknown): boolean {
+  if (!isPlainObject(row)) return false;
+  if (typeof row.repo !== 'string' || !row.repo || typeof row.ok !== 'boolean') return false;
+  if (!row.ok) return true;
+  const count = row.openPrs;
+  return typeof row.defaultBranch === 'string' && row.defaultBranch.length > 0
+    && typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= 100
+    && isValidCi(row.ci);
+}
+
+// The rows of a refresh response, or null when the response or any one of its
+// entries is malformed: a malformed response renders no rows at all.
+export function refreshResponseRows(data: unknown): WatchedRepoRow[] | null {
+  if (!isPlainObject(data) || data.ok !== true || !Array.isArray(data.rows)) return null;
+  return data.rows.every(isValidRow) ? (data.rows as WatchedRepoRow[]) : null;
+}
+
 export function repoStatusRows(rows: readonly WatchedRepoRow[]): WatchedRepoStatusRow[] {
   if (!Array.isArray(rows) || rows.length === 0) return [];
   return rows.map(row => {

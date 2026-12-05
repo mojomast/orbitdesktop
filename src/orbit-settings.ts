@@ -2,7 +2,7 @@
 
 import { el, button } from './dom';
 import { sessionToken } from './panes';
-import { repoStatusRows, type WatchedRepoRow } from './watched-repos-view';
+import { refreshResponseRows, repoStatusRows, type WatchedRepoRow } from './watched-repos-view';
 import './hermes-tools.css';
 import './orbit-settings.css';
 
@@ -85,12 +85,12 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
         reposStatus.textContent = message;
         return;
       }
-      const payload = data as { ok?: unknown; rows?: unknown } | null;
-      if (payload?.ok !== true || !Array.isArray(payload.rows)) {
+      const rows = refreshResponseRows(data);
+      if (rows === null) {
         reposStatus.textContent = 'Could not refresh repository status.';
         return;
       }
-      renderRows(payload.rows as readonly WatchedRepoRow[]);
+      renderRows(rows);
     } catch {
       reposStatus.textContent = 'Could not refresh repository status.';
     } finally {
