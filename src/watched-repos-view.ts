@@ -1,24 +1,18 @@
 // Presentation for the watched-repo status rows returned by a refresh.
 
-export interface WatchedRepoCi {
-  // The API sends a status when it has one; the validator does not require it,
-  // so a row whose check has no conclusion yet is still well formed.
-  status?: string;
+// The CI facts the validator proves: conclusion only. The API may also send a
+// status, but nothing here reads it, so it is not promised.
+export interface ValidatedWatchedRepoCi {
   conclusion: string | null;
 }
 
-// Exactly the fields refreshResponseRows proves before it hands a row on. The
-// wire row may carry more (pushedAt, error, other keys), but nothing else is
-// promised here, and nothing else is read by the renderer.
-export interface ValidatedWatchedRepoRow {
-  repo: string;
-  ok: boolean;
-  defaultBranch?: string;
-  openPrs?: number;
-  ci?: WatchedRepoCi | null;
-  pushedAt?: unknown;
-  error?: unknown;
-}
+// Exactly what refreshResponseRows proves before it hands a row on. A failed
+// row promises only its repo and ok: false; the success fields are promised,
+// and validated, only after narrowing on ok: true. Other wire keys may be
+// present but are neither promised nor read.
+export type ValidatedWatchedRepoRow =
+  | { repo: string; ok: true; defaultBranch: string; openPrs: number; ci?: ValidatedWatchedRepoCi | null }
+  | { repo: string; ok: false };
 
 export interface WatchedRepoStatusRow {
   repo: string;
