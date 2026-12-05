@@ -1,19 +1,23 @@
 // Presentation for the watched-repo status rows returned by a refresh.
 
 export interface WatchedRepoCi {
-  status: string;
+  // The API sends a status when it has one; the validator does not require it,
+  // so a row whose check has no conclusion yet is still well formed.
+  status?: string;
   conclusion: string | null;
 }
 
-export interface WatchedRepoRow {
+// Exactly the fields refreshResponseRows proves before it hands a row on. The
+// wire row may carry more (pushedAt, error, other keys), but nothing else is
+// promised here, and nothing else is read by the renderer.
+export interface ValidatedWatchedRepoRow {
   repo: string;
   ok: boolean;
   defaultBranch?: string;
-  pushedAt?: string | null;
-  ci?: WatchedRepoCi | null;
   openPrs?: number;
-  openPrsCapped?: boolean;
-  error?: string;
+  ci?: WatchedRepoCi | null;
+  pushedAt?: unknown;
+  error?: unknown;
 }
 
 export interface WatchedRepoStatusRow {
@@ -43,12 +47,14 @@ function isValidRow(row: unknown): boolean {
 
 // The rows of a refresh response, or null when the response or any one of its
 // entries is malformed: a malformed response renders no rows at all.
-export function refreshResponseRows(data: unknown): WatchedRepoRow[] | null {
+export function refreshResponseRows(data: unknown): ValidatedWatchedRepoRow[] | null {
   if (!isPlainObject(data) || data.ok !== true || !Array.isArray(data.rows)) return null;
-  return data.rows.every(isValidRow) ? (data.rows as WatchedRepoRow[]) : null;
+  // Every entry passed isValidRow, so the rows carry at least the fields that
+  // type names; anything else on the wire stays opaque and unread.
+  return data.rows.every(isValidRow) ? (data.rows as ValidatedWatchedRepoRow[]) : null;
 }
 
-export function repoStatusRows(rows: readonly WatchedRepoRow[]): WatchedRepoStatusRow[] {
+export function repoStatusRows(rows: readonly ValidatedWatchedRepoRow[]): WatchedRepoStatusRow[] {
   if (!Array.isArray(rows) || rows.length === 0) return [];
   return rows.map(row => {
     const unavailable = 'Could not refresh this repository.';

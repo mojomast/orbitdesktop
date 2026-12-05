@@ -2,7 +2,7 @@
 
 import { el, button } from './dom';
 import { sessionToken } from './panes';
-import { refreshResponseRows, repoStatusRows, type WatchedRepoRow } from './watched-repos-view';
+import { refreshResponseRows, repoStatusRows, type ValidatedWatchedRepoRow } from './watched-repos-view';
 import './hermes-tools.css';
 import './orbit-settings.css';
 
@@ -43,7 +43,7 @@ export function showOrbitSettings(navigation: OrbitSettingsNavigation = shellNav
   const reposStatus = el('p', 'orbit-settings-note');
   reposStatus.setAttribute('role', 'status');
   const reposRows = el('div', 'orbit-settings-repos');
-  const renderRows = (rows: readonly WatchedRepoRow[]) => {
+  const renderRows = (rows: readonly ValidatedWatchedRepoRow[]) => {
     reposRows.replaceChildren();
     const formatted = repoStatusRows(rows);
     if (formatted.length === 0) {
