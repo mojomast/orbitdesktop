@@ -281,32 +281,100 @@ def invoke(ctx, params):
             retention = {"retention": "archive_pending"}
     return {"ok": True, "result": result, **retention, **({"operation_id": request_params["operation_id"], "request_digest": hashlib.sha256(json.dumps(request_params, sort_keys=True, separators=(",", ":")).encode()).hexdigest()} if action in MUTATIONS else {})}
 
+import importlib.util
+import threading
+import types
 
-def register(ctx):
-    if ctx.get_config("resource_channel_file", ""):
-        from .resources import register as register_resources
-        register_resources(ctx)
-        return
-    if ctx.get_config("native_channel_file", ""):
-        # Native worker profiles were retired in cleanup Phase 3; a profile still configured
-        # as one registers nothing rather than gaining the workspace tool.
-        return
+import sys
+from hermes_sdk import Plugin
 
-    if ctx.get_config("normal_resource_directory", ""):
-        from .normal_resources import register as register_normal_resources
-        register_normal_resources(ctx)
 
-    def handle(params, **kwargs):
-        del kwargs
-        try:
-            result = invoke(ctx, params)
-        except ValueError as error:
-            # Only our validation messages are safe; JSON and URL parser errors are not.
-            result = {"ok": False, "error": "Invalid workspace request or configuration"}
-            if type(error) is ValueError and str(error).startswith(("Unknown ", "Unexpected ", "Workspace mutations", "Read the ", "Provide ", "Restore requires", "Checkpoint label", "Configure this", "Orbit API must", "Workspace request", "Workspace response", "Refusing ", "Invalid Orbit")):
-                result["error"] = str(error)
-        except Exception:
-            result = {"ok": False, "error": "Orbit unavailable or runtime record invalid; check the local deployment"}
-        return json.dumps(result)
+def _sibling(name):
+    digest = hashlib.sha256(str(Path(__file__).resolve()).encode()).hexdigest()[:12]
+    package_name = "orbit_desktop_sdk_" + digest
+    if package_name not in sys.modules:
+        package = types.ModuleType(package_name)
+        package.__path__ = [str(Path(__file__).resolve().parent)]
+        sys.modules[package_name] = package
+    full = package_name + "." + name
+    if full not in sys.modules:
+        spec = importlib.util.spec_from_file_location(full, Path(__file__).resolve().parent / (name + ".py"))
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[full] = module
+        spec.loader.exec_module(module)
+    return sys.modules[full]
 
-    ctx.register_tool(name="orbit_workspace", toolset="orbit_desktop", schema=SCHEMA, handler=handle)
+
+_sdk = _sibling("hermes_adapter")
+_resources = _sibling("resources")
+_normal_resources = _sibling("normal_resources")
+plugin = Plugin()
+_sdk.activate(plugin)
+
+
+class _Settings:
+    def __init__(self, services):
+        self.settings = services.settings
+        self.services = services
+
+    def get_config(self, key, default=None):
+        return self.settings.get(key, default)
+
+
+def _workspace_available(services) -> bool:
+    cfg = _Settings(services)
+    return not (cfg.get_config("resource_channel_file", "") or cfg.get_config("native_channel_file", ""))
+
+
+def _resources_available(services) -> bool:
+    cfg = _Settings(services)
+    if cfg.get_config("resource_channel_file", ""):
+        return True
+    return bool(not cfg.get_config("native_channel_file", "") and cfg.get_config("normal_resource_directory", ""))
+
+
+def _workspace(params):
+    ctx = _Settings(_sdk.services())
+    if not _workspace_available(ctx.services):
+        return json.dumps({"ok": False, "error": "Orbit workspace is disabled in this profile"})
+    try:
+        result = invoke(ctx, params)
+    except ValueError as error:
+        # Only our validation messages are safe; JSON and URL parser errors are not.
+        result = {"ok": False, "error": "Invalid workspace request or configuration"}
+        if type(error) is ValueError and str(error).startswith(("Unknown ", "Unexpected ", "Workspace mutations", "Read the ", "Provide ", "Restore requires", "Checkpoint label", "Configure this", "Orbit API must", "Workspace request", "Workspace response", "Refusing ", "Invalid Orbit")):
+            result["error"] = str(error)
+    except Exception:
+        result = {"ok": False, "error": "Orbit unavailable or runtime record invalid; check the local deployment"}
+    return json.dumps(result)
+
+
+_handlers = {}
+_handlers_lock = threading.RLock()
+
+
+def _resource(params):
+    ctx = _Settings(_sdk.services())
+    if not _resources_available(ctx.services):
+        return json.dumps({"ok": False, "code": "normal_context_unavailable", "outcome": "not_started"})
+    dedicated = ctx.get_config("resource_channel_file", "")
+    normal = ctx.get_config("normal_resource_directory", "")
+    key = (str(ctx.services.profile_home), dedicated, "" if dedicated else normal)
+    with _handlers_lock:
+        if key not in _handlers:
+            class Collect:
+                def get_config(self, name, default=None):
+                    return ctx.get_config(name, default)
+
+                def register_tool(self, **kwargs):
+                    _handlers[key] = kwargs["handler"]
+
+            (_resources if dedicated else _normal_resources).register(Collect())
+        handler = _handlers[key]
+    return handler(params)
+
+
+_sdk.add_tool(plugin, name="orbit_resources", toolset="orbit_resources",
+              schema=_resources.SCHEMA, handler=_resource, check_fn=_resources_available)
+_sdk.add_tool(plugin, name="orbit_workspace", toolset="orbit_desktop",
+              schema=SCHEMA, handler=_workspace, check_fn=_workspace_available)

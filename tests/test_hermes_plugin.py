@@ -25,6 +25,13 @@ class Context:
         self.tools[kwargs["name"]] = kwargs
 
 
+import importlib.util as _orbit_util
+from pathlib import Path as _OrbitPath
+_orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+_orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+_orbit_spec.loader.exec_module(_orbit_host)
+_orbit_attach = _orbit_host.attach
+
 class TransportTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -52,7 +59,7 @@ class TransportTest(unittest.TestCase):
         self.record.parent.mkdir()
         self.record.write_text(json.dumps({"api": f"http://127.0.0.1:{self.server.server_port}", "capability": "test-only-capability"}))
         self.ctx = Context({"workspace_id": WORKSPACE, "runtime_dir": self.temp.name})
-        plugin.register(self.ctx)
+        _orbit_attach(plugin, self.ctx)
 
     def tearDown(self):
         self.server.shutdown()
@@ -103,7 +110,7 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(len(list((directory / 'completed').glob('*.json'))), 130)
         # Re-registration simulates process restart; historical exact requests
         # reach server receipt lookup, altered payloads never do.
-        plugin.register(self.ctx)
+        _orbit_attach(plugin, self.ctx)
         self.reply = {'revision': 7, 'command_receipt': {'operation_id': 'completed-0'}}
         self.assertTrue(self.call(action='checkpoint', label='Retained', base_revision=7, intent='checkpoint', operation_id='completed-0')['ok'])
         calls = len(self.calls)
@@ -175,7 +182,7 @@ class TransportTest(unittest.TestCase):
 
     def test_retired_native_worker_profile_registers_nothing(self):
         ctx = Context({"workspace_id": WORKSPACE, "runtime_dir": self.temp.name, "native_channel_file": "channel.json"})
-        plugin.register(ctx)
+        _orbit_attach(plugin, ctx)
         self.assertEqual(ctx.tools, {})
 
 

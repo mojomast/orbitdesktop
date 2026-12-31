@@ -31,7 +31,14 @@ class Context:
     def register_tool(self, **kwargs):
         registry.register(**kwargs)
 
-plugin.register(Context())
+import importlib.util as _orbit_util
+from pathlib import Path as _OrbitPath
+_orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+_orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+_orbit_spec.loader.exec_module(_orbit_host)
+_orbit_attach = _orbit_host.attach
+
+_orbit_attach(plugin, Context())
 def call(body):
     # Deliberately forged handler kwargs cannot select a recipient or deny the
     # actual bound one; only gateway-owned ContextVars select the per-run file.

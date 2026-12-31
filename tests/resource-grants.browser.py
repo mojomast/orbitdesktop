@@ -108,7 +108,14 @@ window.openDoc=id=>mountDocumentHost(document.querySelector('#doc'),id,()=>{json
             class Context:
                 def get_config(self,key,default=None): return str(files[0]) if key=='resource_channel_file' else default
                 def register_tool(self,**kwargs): self.tool=kwargs
-            adapter=Context();module.register(adapter);assert adapter.tool['name']=='orbit_resources'
+            import importlib.util as _orbit_util
+            from pathlib import Path as _OrbitPath
+            _orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+            _orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+            _orbit_spec.loader.exec_module(_orbit_host)
+            _orbit_attach = _orbit_host.attach
+
+            adapter=Context();_orbit_attach(module, adapter);assert adapter.tool['name']=='orbit_resources'
             call=lambda body:json.loads(adapter.tool['handler'](body,session_id='forged-normal-session'))
             if NORMAL:
                 owner_search=context.request.post(api+'/api/search',headers={'Authorization':'Bearer '+TOKEN,'Origin':origin},data={'action':'search','workspace_id':ws,'query':'Mars','mode':'keyword'})

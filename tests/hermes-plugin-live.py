@@ -18,7 +18,14 @@ class Context:
 
 
 ctx = Context()
-module.register(ctx)
+import importlib.util as _orbit_util
+from pathlib import Path as _OrbitPath
+_orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+_orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+_orbit_spec.loader.exec_module(_orbit_host)
+_orbit_attach = _orbit_host.attach
+
+_orbit_attach(module, ctx)
 read = json.loads(ctx.handler({"action": "read"}))
 assert read["ok"], read
 state = read["result"]
