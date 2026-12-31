@@ -55,6 +55,13 @@ class Response:
         return self.data[:size]
 
 
+import importlib.util as _orbit_util
+from pathlib import Path as _OrbitPath
+_orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+_orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+_orbit_spec.loader.exec_module(_orbit_host)
+_orbit_attach = _orbit_host.attach
+
 class WorkspaceContractTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -62,7 +69,7 @@ class WorkspaceContractTest(unittest.TestCase):
         record.parent.mkdir()
         record.write_text(json.dumps({"api": "http://127.0.0.1:4318", "capability": CAPABILITY}))
         self.context = Context(self.temp.name)
-        plugin.register(self.context)
+        _orbit_attach(plugin, self.context)
         self.handler = self.context.tools["orbit_workspace"]["handler"]
 
     def tearDown(self):

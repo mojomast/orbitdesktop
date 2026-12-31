@@ -48,6 +48,13 @@ class Response:
         return self.value
 
 
+import importlib.util as _orbit_util
+from pathlib import Path as _OrbitPath
+_orbit_spec = _orbit_util.spec_from_file_location('orbit_sdk_host', _OrbitPath(__file__).resolve().parent / 'orbit_sdk_host.py')
+_orbit_host = _orbit_util.module_from_spec(_orbit_spec)
+_orbit_spec.loader.exec_module(_orbit_host)
+_orbit_attach = _orbit_host.attach
+
 class WorkspaceBatchLimitRegression(unittest.TestCase):
     def test_adapter_accepts_32_and_rejects_empty_or_33_before_transport(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -55,7 +62,7 @@ class WorkspaceBatchLimitRegression(unittest.TestCase):
             record.parent.mkdir()
             record.write_text(json.dumps({"api": "http://127.0.0.1:4318", "capability": "fixture-capability"}))
             ctx = Context({"workspace_id": WORKSPACE, "runtime_dir": temp, "allow_mutations": True})
-            plugin.register(ctx)
+            _orbit_attach(plugin, ctx)
             handler = ctx.tools["orbit_workspace"]["handler"]
             ops = [{"action": "sidebar", "hidden": True} for _ in range(32)]
 
